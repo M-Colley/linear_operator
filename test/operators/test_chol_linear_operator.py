@@ -45,6 +45,11 @@ class TestCholLinearOperator(LinearOperatorTestCase, unittest.TestCase):
         )
         return self._create_chol_linear_op(chol)
 
+    def _used_grad(self, grad):
+        # Only one triangle of the factor is used. The gradient that torch.cholesky_solve returns for the other
+        # triangle depends on the PyTorch version.
+        return grad.triu() if self._upper else grad.tril()
+
     def evaluate_linear_op(self, linear_op):
         chol = linear_op.root.to_dense()
         return chol.mT.matmul(chol) if linear_op.upper else chol.matmul(chol.mT)

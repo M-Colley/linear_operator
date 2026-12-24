@@ -35,6 +35,10 @@ class RectangularLinearOperatorTestCase(BaseTestCase):
     def evaluate_linear_op(self):
         raise NotImplementedError()
 
+    def _used_grad(self, grad):
+        """Return the gradient of the entries that define the operator. Override if some entries are unused."""
+        return grad
+
     def _test_matmul(self, rhs):
         linear_op = self.create_linear_op().detach().requires_grad_(True)
         linear_op_copy = torch.clone(linear_op).detach().requires_grad_(True)
@@ -52,7 +56,9 @@ class RectangularLinearOperatorTestCase(BaseTestCase):
         actual.backward(gradient=grad)
         for arg, arg_copy in zip(linear_op.representation(), linear_op_copy.representation()):
             if arg_copy.requires_grad and arg_copy.is_leaf and arg_copy.grad is not None:
-                self.assertAllClose(arg.grad, arg_copy.grad, **self.tolerances["matmul"])
+                self.assertAllClose(
+                    self._used_grad(arg.grad), self._used_grad(arg_copy.grad), **self.tolerances["matmul"]
+                )
 
         # Test __torch_function__
         res = torch.matmul(linear_op, rhs)
@@ -79,7 +85,9 @@ class RectangularLinearOperatorTestCase(BaseTestCase):
         actual.backward(gradient=grad)
         for arg, arg_copy in zip(linear_op.representation(), linear_op_copy.representation()):
             if arg_copy.requires_grad and arg_copy.is_leaf and arg_copy.grad is not None:
-                self.assertAllClose(arg.grad, arg_copy.grad, **self.tolerances["matmul"])
+                self.assertAllClose(
+                    self._used_grad(arg.grad), self._used_grad(arg_copy.grad), **self.tolerances["matmul"]
+                )
 
     def test_add(self):
         linear_op = self.create_linear_op()
@@ -614,7 +622,9 @@ class LinearOperatorTestCase(RectangularLinearOperatorTestCase):
                 actual.backward(gradient=grad)
                 for arg, arg_copy in zip(linear_op.representation(), linear_op_copy.representation()):
                     if arg_copy.requires_grad and arg_copy.is_leaf and arg_copy.grad is not None:
-                        self.assertAllClose(arg.grad, arg_copy.grad, **self.tolerances["grad"])
+                        self.assertAllClose(
+                            self._used_grad(arg.grad), self._used_grad(arg_copy.grad), **self.tolerances["grad"]
+                        )
                 self.assertAllClose(rhs.grad, rhs_copy.grad, **self.tolerances["grad"])
                 if lhs is not None:
                     self.assertAllClose(lhs.grad, lhs_copy.grad, **self.tolerances["grad"])
@@ -837,7 +847,7 @@ class LinearOperatorTestCase(RectangularLinearOperatorTestCase):
             if not any_evals_repeated:
                 for arg, arg_copy in zip(linear_op.representation(), linear_op_copy.representation()):
                     if arg_copy.requires_grad and arg_copy.is_leaf and arg_copy.grad is not None:
-                        self.assertAllClose(arg.grad, arg_copy.grad, **tolerances)
+                        self.assertAllClose(self._used_grad(arg.grad), self._used_grad(arg_copy.grad), **tolerances)
 
     def test_eigvalsh(self):
         dtypes = {"double": torch.double, "float": torch.float}
@@ -876,7 +886,7 @@ class LinearOperatorTestCase(RectangularLinearOperatorTestCase):
             if not any_evals_repeated:
                 for arg, arg_copy in zip(linear_op.representation(), linear_op_copy.representation()):
                     if arg_copy.requires_grad and arg_copy.is_leaf and arg_copy.grad is not None:
-                        self.assertAllClose(arg.grad, arg_copy.grad, **tolerances)
+                        self.assertAllClose(self._used_grad(arg.grad), self._used_grad(arg_copy.grad), **tolerances)
 
     def test_expand(self):
         linear_op = self.create_linear_op()
@@ -969,7 +979,7 @@ class LinearOperatorTestCase(RectangularLinearOperatorTestCase):
         # Check grads
         for arg, arg_copy in zip(linear_op.representation(), linear_op_copy.representation()):
             if arg_copy.requires_grad and arg_copy.is_leaf and arg_copy.grad is not None:
-                self.assertAllClose(arg.grad, arg_copy.grad, **tolerances)
+                self.assertAllClose(self._used_grad(arg.grad), self._used_grad(arg_copy.grad), **tolerances)
 
     def test_pickle(self):
         linear_op = self.create_linear_op()
@@ -1190,7 +1200,9 @@ class LinearOperatorTestCase(RectangularLinearOperatorTestCase):
         self.assertAllClose(lhs.grad, lhs_copy.grad, **self.tolerances["sqrt_inv_matmul"])
         for arg, arg_copy in zip(linear_op.representation(), linear_op_copy.representation()):
             if arg_copy.requires_grad and arg_copy.is_leaf and arg_copy.grad is not None:
-                self.assertAllClose(arg.grad, arg_copy.grad, **self.tolerances["sqrt_inv_matmul"])
+                self.assertAllClose(
+                    self._used_grad(arg.grad), self._used_grad(arg_copy.grad), **self.tolerances["sqrt_inv_matmul"]
+                )
 
     def test_sqrt_inv_matmul_no_lhs(self):
         linear_op = self.create_linear_op().detach().requires_grad_(True)
@@ -1224,7 +1236,9 @@ class LinearOperatorTestCase(RectangularLinearOperatorTestCase):
         self.assertAllClose(rhs.grad, rhs_copy.grad, **self.tolerances["sqrt_inv_matmul"])
         for arg, arg_copy in zip(linear_op.representation(), linear_op_copy.representation()):
             if arg_copy.requires_grad and arg_copy.is_leaf and arg_copy.grad is not None:
-                self.assertAllClose(arg.grad, arg_copy.grad, **self.tolerances["sqrt_inv_matmul"])
+                self.assertAllClose(
+                    self._used_grad(arg.grad), self._used_grad(arg_copy.grad), **self.tolerances["sqrt_inv_matmul"]
+                )
 
     def test_svd(self):
         linear_op = self.create_linear_op().detach().requires_grad_(True)
@@ -1274,7 +1288,9 @@ class LinearOperatorTestCase(RectangularLinearOperatorTestCase):
         if not has_close_singular_values:
             for arg, arg_copy in zip(linear_op.representation(), linear_op_copy.representation()):
                 if arg_copy.requires_grad and arg_copy.is_leaf and arg_copy.grad is not None:
-                    self.assertAllClose(arg.grad, arg_copy.grad, **self.tolerances["svd"])
+                    self.assertAllClose(
+                        self._used_grad(arg.grad), self._used_grad(arg_copy.grad), **self.tolerances["svd"]
+                    )
 
     def test_to_double(self):
         # test if the linear_op is still functional and converted to torch.float64 after calling to(torch.float64).
